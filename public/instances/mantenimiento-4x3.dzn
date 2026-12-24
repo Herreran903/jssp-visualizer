@@ -1,0 +1,15 @@
+JOBS = 4;
+TASKS = 3;
+
+PROC_TIME = array2d(1..JOBS, 1..TASKS, [
+  5, 3, 4,
+  2, 6, 3,
+  5, 3, 4,
+  3, 4, 5
+]);
+
+MAX_MAINT_WINDOWS = 1;
+
+MAINT_START = array2d(1..TASKS, 1..MAX_MAINT_WINDOWS, [ 0, 8, 0 ]);
+MAINT_END = array2d(1..TASKS, 1..MAX_MAINT_WINDOWS, [ 0, 11, 0 ]);
+MAINT_ACTIVE = array2d(1..TASKS, 1..MAX_MAINT_WINDOWS, [ false, true, false ]);

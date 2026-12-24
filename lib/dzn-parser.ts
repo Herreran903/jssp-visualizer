@@ -25,7 +25,7 @@ export function parseDZN(content: string, problemType: ProblemType): DZNParseRes
     metadata.validationErrors = errors.length > 0 ? errors : undefined
 
   } catch (error) {
-    errors.push(`Parse error: ${error instanceof Error ? error.message : 'Unknown error'}`)
+    errors.push(`No se pudo leer. ${error instanceof Error ? error.message : ''}`)
     metadata.validated = false
     metadata.validationErrors = errors
   }
@@ -43,55 +43,55 @@ function parseJSSPMaint(
   if (jobsMatch) {
     metadata.jobs = parseInt(jobsMatch[1], 10)
   } else {
-    errors.push('Missing required parameter: JOBS')
+    errors.push('Falta JOBS.')
   }
 
   const tasksMatch = content.match(/TASKS\s*=\s*(\d+)/i)
   if (tasksMatch) {
     metadata.machines = parseInt(tasksMatch[1], 10)
   } else {
-    errors.push('Missing required parameter: TASKS')
+    errors.push('Falta TASKS.')
   }
 
   const procTimeMatch = content.match(/PROC_TIME\s*=\s*array2d\([^,]+,[^,]+,\s*\[([^\]]+)\]/i)
   if (!procTimeMatch) {
-    errors.push('Missing required parameter: PROC_TIME (must be array2d format)')
+    errors.push('Falta PROC_TIME, con la forma array2d(…).')
   } else {
     const times = procTimeMatch[1].split(',').map(s => s.trim()).filter(s => s && !/^%/.test(s))
     metadata.operations = times.length
     
     const invalidTimes = times.filter(t => !/^\d+$/.test(t) || parseInt(t, 10) <= 0)
     if (invalidTimes.length > 0) {
-      errors.push(`Invalid processing times found: ${invalidTimes.slice(0, 3).join(', ')}${invalidTimes.length > 3 ? '...' : ''}`)
+      errors.push(`Hay duraciones que no sirven: ${invalidTimes.slice(0, 3).join(', ')}${invalidTimes.length > 3 ? '...' : ''}`)
     }
 
     if (metadata.jobs && metadata.machines && metadata.operations) {
       const expectedOps = metadata.jobs * metadata.machines
       if (metadata.operations !== expectedOps) {
-        warnings.push(`Expected ${expectedOps} operations (${metadata.jobs} jobs × ${metadata.machines} tasks), but found ${metadata.operations}`)
+        warnings.push(`Deberían ser ${expectedOps} duraciones (${metadata.jobs} × ${metadata.machines}) y hay ${metadata.operations}.`)
       }
     }
   }
 
   const maxMaintMatch = content.match(/MAX_MAINT_WINDOWS\s*=\s*(\d+)/i)
   if (!maxMaintMatch) {
-    warnings.push('MAX_MAINT_WINDOWS not defined (optional for jssp_maint)')
+    warnings.push('No está MAX_MAINT_WINDOWS, que es opcional.')
   }
 
   const maintStartMatch = content.match(/MAINT_START\s*=\s*array2d/i)
   if (!maintStartMatch) {
-    warnings.push('MAINT_START not defined (optional for jssp_maint)')
+    warnings.push('No está MAINT_START, que es opcional.')
   }
 
   const maintEndMatch = content.match(/MAINT_END\s*=\s*array2d/i)
   if (!maintEndMatch) {
-    warnings.push('MAINT_END not defined (optional for jssp_maint)')
+    warnings.push('No está MAINT_END, que es opcional.')
   }
 
   // Check for MAINT_ACTIVE
   const maintActiveMatch = content.match(/MAINT_ACTIVE\s*=\s*array2d/i)
   if (!maintActiveMatch) {
-    warnings.push('MAINT_ACTIVE not defined (optional for jssp_maint)')
+    warnings.push('No está MAINT_ACTIVE, que es opcional.')
   }
 }
 
@@ -105,53 +105,53 @@ function parseTardanzaPonderada(
   if (jobsMatch) {
     metadata.jobs = parseInt(jobsMatch[1], 10)
   } else {
-    errors.push('Missing required parameter: jobs')
+    errors.push('Falta jobs.')
   }
 
   const tasksMatch = content.match(/tasks\s*=\s*(\d+)/i)
   if (tasksMatch) {
     metadata.machines = parseInt(tasksMatch[1], 10)
   } else {
-    errors.push('Missing required parameter: tasks')
+    errors.push('Falta tasks.')
   }
 
   const dMatch = content.match(/d\s*=\s*array2d\([^,]+,[^,]+,\s*\[([^\]]+)\]/i)
   if (!dMatch) {
-    errors.push('Missing required parameter: d (must be array2d format)')
+    errors.push('Falta d, con la forma array2d(…).')
   } else {
     const durations = dMatch[1].split(',').map(s => s.trim()).filter(s => s && !/^%/.test(s))
     metadata.operations = durations.length
     
     const invalidDurations = durations.filter(t => !/^\d+$/.test(t) || parseInt(t, 10) <= 0)
     if (invalidDurations.length > 0) {
-      errors.push(`Invalid durations found: ${invalidDurations.slice(0, 3).join(', ')}${invalidDurations.length > 3 ? '...' : ''}`)
+      errors.push(`Hay duraciones que no sirven: ${invalidDurations.slice(0, 3).join(', ')}${invalidDurations.length > 3 ? '...' : ''}`)
     }
 
     if (metadata.jobs && metadata.machines && metadata.operations) {
       const expectedOps = metadata.jobs * metadata.machines
       if (metadata.operations !== expectedOps) {
-        warnings.push(`Expected ${expectedOps} operations (${metadata.jobs} jobs × ${metadata.machines} tasks), but found ${metadata.operations}`)
+        warnings.push(`Deberían ser ${expectedOps} duraciones (${metadata.jobs} × ${metadata.machines}) y hay ${metadata.operations}.`)
       }
     }
   }
 
   const weightsMatch = content.match(/weights\s*=\s*\[([^\]]+)\]/i)
   if (!weightsMatch) {
-    errors.push('Missing required parameter: weights')
+    errors.push('Falta weights.')
   } else {
     const weights = weightsMatch[1].split(',').map(s => s.trim()).filter(s => s && !/^%/.test(s))
     if (metadata.jobs && weights.length !== metadata.jobs) {
-      errors.push(`weights length (${weights.length}) must match jobs (${metadata.jobs})`)
+      errors.push(`weights tiene ${weights.length} valores y hay ${metadata.jobs} trabajos.`)
     }
   }
 
   const dueDatesMatch = content.match(/due_dates\s*=\s*\[([^\]]+)\]/i)
   if (!dueDatesMatch) {
-    errors.push('Missing required parameter: due_dates')
+    errors.push('Falta due_dates.')
   } else {
     const dueDates = dueDatesMatch[1].split(',').map(s => s.trim()).filter(s => s && !/^%/.test(s))
     if (metadata.jobs && dueDates.length !== metadata.jobs) {
-      errors.push(`due_dates length (${dueDates.length}) must match jobs (${metadata.jobs})`)
+      errors.push(`due_dates tiene ${dueDates.length} valores y hay ${metadata.jobs} trabajos.`)
     }
   }
 }

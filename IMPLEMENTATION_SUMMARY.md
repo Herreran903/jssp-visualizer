@@ -1,5 +1,7 @@
 # Local Instance Management Module - Implementation Summary
 
+> The storage and the validation still work like this. The pages that this document names are now one workshop. See the README.
+
 ## ✅ Implementation Complete
 
 A fully functional, 100% browser-based instance management system has been successfully implemented for the JSSP Visualizer.

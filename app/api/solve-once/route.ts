@@ -2,6 +2,9 @@ import { NextResponse } from "next/server"
 import type { SolverConfig } from "../../../types/domain"
 import { createMockSolution } from "../../../lib/mock-solution"
 
+// The free service can sleep, and it takes up to a minute to wake up.
+export const maxDuration = 60
+
 function buildMeta(input: {
   instanceId?: string
   instanceName?: string

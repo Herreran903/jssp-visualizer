@@ -1,7 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // The old pages are now parts of the workshop.
+  redirects: async () =>
+    ["/run", "/instances", "/configure", "/results"].map((source) => ({
+      source,
+      destination: "/",
+      permanent: false,
+    })),
 };
 
 export default nextConfig;
