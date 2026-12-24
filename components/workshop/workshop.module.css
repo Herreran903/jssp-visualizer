@@ -309,7 +309,7 @@
   grid-template-columns: 34px minmax(0, 1fr);
   /* The rows are thinner when there are many machines. */
   --tall: 36dvh;
-  --row: clamp(11px, (var(--tall) - 44px) / var(--rows), 23px);
+  --row: clamp(10px, (var(--tall) - 44px) / var(--rows), 23px);
   max-height: var(--tall);
   overflow: hidden auto;
   scrollbar-width: thin;

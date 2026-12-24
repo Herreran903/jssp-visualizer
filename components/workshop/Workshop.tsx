@@ -15,8 +15,8 @@ const Scene = dynamic(() => import('./scene/Scene'), { ssr: false })
 
 const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL
 
-/** Seconds without an answer that mean that the free service was asleep. */
-const ASLEEP = 4
+/** A shorter wait needs no explanation. */
+const LONG_WAIT = 4
 
 /** On a small screen only one of the two is shown. */
 type Panel = 'settings' | 'stats'
@@ -26,6 +26,7 @@ export function Workshop({ firstDzn }: { firstDzn: string }) {
   const workshop = useWorkshop(firstDzn, calm)
   const { clock, sheet, solution } = workshop
   const [entered, setEntered] = useState(false)
+  const [awake, setAwake] = useState(!BACKEND)
   const [raised, setRaised] = useState(false)
   const [panel, setPanel] = useState<Panel>('settings')
   const [open, setOpen] = useState(false)
@@ -37,7 +38,7 @@ export function Workshop({ firstDzn }: { firstDzn: string }) {
     setEntered(true)
     setRaised(true)
     // The service sleeps when nobody uses it. This wakes it up before it is needed.
-    if (BACKEND) fetch(BACKEND, { mode: 'no-cors' }).catch(() => {})
+    if (BACKEND) fetch(BACKEND, { mode: 'no-cors' }).then(() => setAwake(true), () => {})
     setTimeout(workshop.start, 1500)
   }
 
@@ -94,7 +95,7 @@ export function Workshop({ firstDzn }: { firstDzn: string }) {
               <OrderStrip order={orderOf(solution)} onChange={workshop.reorder} />
             </div>
             <Timeline problem={sheet.problem} solution={solution} extent={extent} clock={clock} />
-            <Message workshop={workshop} />
+            <Message workshop={workshop} awake={awake} />
             <div className={styles.bar}>
               <button type="button" onClick={() => show('settings')}>Ajustes</button>
               <button type="button" onClick={() => show('stats')}>Estadísticas</button>
@@ -148,7 +149,8 @@ function Authors({ workshop: { costs, sheet, follow } }: { workshop: WorkshopSta
 }
 
 /** What happens with the service, or how the visitor does against the solver. */
-function Message({ workshop: { solving, error, costs, sheet } }: { workshop: WorkshopState }) {
+function Message({ workshop, awake }: { workshop: WorkshopState; awake: boolean }) {
+  const { solving, error, costs, sheet, config } = workshop
   const seconds = useSeconds(solving)
   const { solver, visitor } = costs
   const unit = sheet.problem.dueDates ? 'de tardanza' : 'de duración'
@@ -156,7 +158,12 @@ function Message({ workshop: { solving, error, costs, sheet } }: { workshop: Wor
   if (solver === null) text = 'Arrastra los trabajos para bajar la cifra, o resuélvelo y compara.'
   if (error) text = error
   else if (solving)
-    text = seconds < ASLEEP ? 'Buscando el mejor horario.' : `El servidor gratuito estaba dormido y puede tardar 30 segundos. Van ${seconds}.`
+    text =
+      seconds < LONG_WAIT
+        ? 'Buscando el mejor horario.'
+        : awake
+        ? `Buscando el mejor horario por ${config.timeLimitSec} segundos como mucho. Van ${seconds}.`
+        : `El servidor gratuito se está despertando y puede tardar un minuto. Van ${seconds}.`
   else if (solver !== null && visitor !== null)
     text =
       visitor < solver
