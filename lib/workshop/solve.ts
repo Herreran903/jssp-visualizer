@@ -5,6 +5,8 @@ import type { Solution } from '../../types/solution'
 export interface Solved {
   solution: Solution
   elapsedMs?: number
+  /** It ended before its limit, so there is no better schedule. */
+  proven: boolean
 }
 
 /** Asks the service for a schedule. The message of its errors is for the visitor. */
@@ -24,5 +26,8 @@ export async function solve(name: string, dzn: string, config: SolverConfig): Pr
     const reason = body.detail ?? body.logs?.at(-1)
     throw new Error(`El solver no devolvió un horario.${reason ? ` ${reason}` : ''}`)
   }
-  return { solution: body.solution, elapsedMs: body.meta?.elapsedMs }
+  const elapsedMs = body.meta?.elapsedMs
+  // The service does not say if it looked at everything, but its time does.
+  const proven = elapsedMs !== undefined && elapsedMs < config.timeLimitSec * 1000 && config.maxSolutions === 1
+  return { solution: body.solution, elapsedMs, proven }
 }

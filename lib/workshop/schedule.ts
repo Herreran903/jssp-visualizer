@@ -52,9 +52,13 @@ export interface Metrics {
   makespan: number
   /** Only with due dates. */
   weighted?: number
+  tardiness?: number
   late?: number
+  worst?: number
   /** Part of the time that the machines work, from 0 to 1. */
   busy: number
+  /** The same for each machine. */
+  use: number[]
 }
 
 /** The end of each job. */
@@ -65,10 +69,13 @@ export function endsOf(solution: Solution, jobs: number): number[] {
 }
 
 export function measure(problem: Problem, solution: Solution): Metrics {
-  const work = solution.operations.reduce((sum, o) => sum + o.duration, 0)
+  const work = solution.machines.map(() => 0)
+  for (const o of solution.operations) work[Number(o.machineId.slice(1)) - 1] += o.duration
+  const use = work.map((time) => time / (solution.makespan || 1))
   const metrics: Metrics = {
     makespan: solution.makespan,
-    busy: work / (solution.makespan * solution.machines.length || 1),
+    busy: use.reduce((sum, u) => sum + u, 0) / (use.length || 1),
+    use,
   }
   const { dueDates, weights } = problem
   if (!dueDates || !weights) return metrics
@@ -76,7 +83,9 @@ export function measure(problem: Problem, solution: Solution): Metrics {
   return {
     ...metrics,
     weighted: tardiness.reduce((sum, t, job) => sum + t * weights[job], 0),
+    tardiness: tardiness.reduce((sum, t) => sum + t, 0),
     late: tardiness.filter((t) => t > 0).length,
+    worst: Math.max(...tardiness),
   }
 }
 

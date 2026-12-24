@@ -30,7 +30,7 @@ export function OrderStrip({ order, onChange }: { order: number[]; onChange: (or
   }
 
   return (
-    <ol ref={list} className={styles.order} aria-label="Orden de los trabajos">
+    <ol ref={list} className={styles.order} data-dense={order.length > 9 || undefined} aria-label="Orden de los trabajos">
       {shown.map((job, place) => (
         <li key={job}>
           <button

@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import type { Clock } from '../../lib/workshop/clock'
 import { indexOf, type Problem } from '../../lib/workshop/problem'
 import { endsOf } from '../../lib/workshop/schedule'
@@ -39,13 +39,17 @@ export function Timeline({ problem, solution, extent, clock }: {
   const ends = endsOf(solution, problem.durations.length)
 
   return (
-    <div className={styles.timeline}>
+    <div
+      className={styles.timeline}
+      style={{ '--rows': solution.machines.length + (problem.dueDates ? 1 : 0) } as CSSProperties}
+      data-dense={solution.machines.length > 9 || undefined}
+    >
       <div className={styles.names} aria-hidden>
         {problem.dueDates && <span />}
         {solution.machines.map((m) => <span key={m.id}>{m.id}</span>)}
       </div>
       <div className={styles.chart}>
-        {ticks.map((t) => <i key={t} className={styles.tick} style={{ left: at(t) }}><b>{t}</b></i>)}
+        {ticks.map((t) => <i key={t} className={styles.tick} style={{ left: at(t) }}>{t < extent * 0.965 && <b>{t}</b>}</i>)}
         {problem.dueDates && (
           <div className={styles.row}>
             {problem.dueDates.map((due, job) => (

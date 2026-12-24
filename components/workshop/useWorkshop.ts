@@ -4,10 +4,11 @@ import useInstances from '../../hooks/useInstances'
 import { parseDZN } from '../../lib/dzn-parser'
 import { Clock } from '../../lib/workshop/clock'
 import { EXAMPLES, solutionOf } from '../../lib/workshop/examples'
+import { allowed, generate, generatedId, generatedName, readGeneratedId, type Size } from '../../lib/workshop/generate'
 import { readProblem, typeOf, withoutComments, type Problem } from '../../lib/workshop/problem'
 import { costOf, measure, scheduleInOrder } from '../../lib/workshop/schedule'
 import { solve } from '../../lib/workshop/solve'
-import type { SolverConfig } from '../../types/domain'
+import type { ProblemType, SolverConfig } from '../../types/domain'
 import type { Solution } from '../../types/solution'
 
 const CONFIG_KEY = 'jssp:solverConfig'
@@ -28,6 +29,8 @@ export interface Run {
   config: SolverConfig
   cost: number
   elapsedMs?: number
+  /** No schedule is better. */
+  proven: boolean
 }
 
 interface Sheet {
@@ -36,6 +39,8 @@ interface Sheet {
   dzn: string
   problem: Problem
   solver: Solution | null
+  /** Nobody can do better than the solver. */
+  proven: boolean
   visitor: Solution | null
   author: Author
   runs: Run[]
@@ -52,6 +57,7 @@ function sheetOf(id: string, name: string, dzn: string): Sheet | null {
     dzn,
     problem,
     solver: example ? solutionOf(example, problem) : null,
+    proven: example !== undefined,
     visitor: example ? null : inOrder,
     author: example ? 'solver' : 'visitor',
     runs: [],
@@ -89,7 +95,11 @@ export function useWorkshop(firstDzn: string, calm: boolean) {
   }, [])
 
   const solution = (sheet.author === 'solver' ? sheet.solver : sheet.visitor) as Solution
-  useEffect(() => clock.load(solution.makespan), [clock, solution])
+  // A long schedule takes longer, up to one minute, so the eye can follow it.
+  useEffect(
+    () => clock.load(solution.makespan, Math.max(20, Math.min(60, solution.makespan * 0.2))),
+    [clock, solution]
+  )
 
   const open = useCallback((id: string, name: string, dzn: string) => {
     const next = sheetOf(id, name, dzn)
@@ -100,6 +110,11 @@ export function useWorkshop(firstDzn: string, calm: boolean) {
 
   const choose = useCallback(
     async (id: string) => {
+      const generated = readGeneratedId(id)
+      if (generated) {
+        open(id, generatedName(generated.type, generated.size), generate(generated.type, generated.size))
+        return
+      }
       const example = EXAMPLES.find((e) => e.id === id)
       const saved = instances.find((i) => i.id === id)
       const dzn = example ? await fetch(example.file).then((r) => r.text()) : await getContent(id)
@@ -130,6 +145,16 @@ export function useWorkshop(firstDzn: string, calm: boolean) {
     if (!calm) clock.play()
   }, [calm, clock])
 
+  /** Opens the generated problem of that type and size. */
+  const resize = useCallback(
+    (type: ProblemType, size: Size) => {
+      const next = allowed(size)
+      open(generatedId(type, next), generatedName(type, next), generate(type, next))
+      start()
+    },
+    [open, start]
+  )
+
   const reorder = useCallback(
     (order: number[]) => {
       setSheet((s) => ({ ...s, visitor: scheduleInOrder(s.problem, order), author: 'visitor' }))
@@ -152,13 +177,13 @@ export function useWorkshop(firstDzn: string, calm: boolean) {
     setError(null)
     try {
       const used = { ...config, problemType: problem.type }
-      const { solution, elapsedMs } = await solve(name, dzn, used)
+      const { solution, elapsedMs, proven } = await solve(name, dzn, used)
       const cost = costOf(measure(problem, solution))
       setSheet((s) =>
         // The visitor can open another instance while the service works.
         s.id !== id
           ? s
-          : { ...s, solver: solution, author: 'solver', runs: [...s.runs, { config: used, cost, elapsedMs }] }
+          : { ...s, solver: solution, proven, author: 'solver', runs: [...s.runs, { config: used, cost, elapsedMs, proven }] }
       )
       start()
     } catch (e) {
@@ -177,7 +202,7 @@ export function useWorkshop(firstDzn: string, calm: boolean) {
     clock, sheet, solution, costs, instances,
     config, changeConfig,
     solving, error,
-    choose, upload, remove, reorder, follow, run, start,
+    choose, upload, remove, resize, reorder, follow, run, start,
   }
 }
 

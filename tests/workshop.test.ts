@@ -4,8 +4,9 @@ import test from 'node:test'
 import { frameBox, PLAN, WORKSHOP } from '../lib/workshop/camera.ts'
 import { Clock } from '../lib/workshop/clock.ts'
 import { EXAMPLES, solutionOf } from '../lib/workshop/examples.ts'
+import { allowed, generate, generatedId, LARGEST, readGeneratedId, SMALLEST } from '../lib/workshop/generate.ts'
 import { layoutFor, placeOf } from '../lib/workshop/layout.ts'
-import { readProblem, type Problem } from '../lib/workshop/problem.ts'
+import { indexOf, readProblem, type Problem } from '../lib/workshop/problem.ts'
 import { costOf, measure, orderOf, scheduleInOrder, stopOf } from '../lib/workshop/schedule.ts'
 import type { Solution } from '../types/solution.ts'
 
@@ -23,7 +24,7 @@ function checkRules(problem: Problem, { operations, makespan }: Solution) {
       if (a === b) continue
       const shared = a.machineId === b.machineId || a.jobId === b.jobId
       assert.ok(!shared || a.end <= b.start || b.end <= a.start, `${a.opId} and ${b.opId} overlap`)
-      if (a.jobId === b.jobId && a.machineId < b.machineId) assert.ok(a.end <= b.start)
+      if (a.jobId === b.jobId && indexOf(a.machineId) < indexOf(b.machineId)) assert.ok(a.end <= b.start)
     }
     for (const w of problem.maintenance)
       assert.ok(w.machineId !== a.machineId || a.end <= w.start || w.end <= a.start)
@@ -48,6 +49,35 @@ test('no order of the visitor is better than the solver, and one is as good', ()
     })
     assert.equal(Math.min(...costs), best, example.name)
   })
+})
+
+test('a problem of any size can be read, has its size and follows the rules', () => {
+  for (const type of ['tardanza_ponderada', 'jssp_maint'] as const)
+    for (const [jobs, machines] of [[2, 2], [3, 7], [10, 10], [20, 20]]) {
+      const problem = readProblem(generate(type, { jobs, machines })) as Problem
+      assert.equal(problem.type, type)
+      assert.deepEqual([problem.durations.length, problem.durations[0].length], [jobs, machines])
+      if (jobs * machines <= 100) checkRules(problem, scheduleInOrder(problem, problem.durations.map((_, i) => i)))
+      if (type === 'jssp_maint') assert.ok(problem.maintenance.length > 0)
+      assert.deepEqual(readGeneratedId(generatedId(type, { jobs, machines })), { type, size: { jobs, machines } })
+    }
+})
+
+test('one more job or machine leaves the times of the rest as they were', () => {
+  const small = readProblem(generate('jssp_maint', { jobs: 6, machines: 5 })) as Problem
+  const large = readProblem(generate('jssp_maint', { jobs: 7, machines: 6 })) as Problem
+  assert.deepEqual(large.durations.slice(0, 6).map((d) => d.slice(0, 5)), small.durations)
+  assert.deepEqual(allowed({ jobs: 99, machines: 1 }), { jobs: LARGEST.jobs, machines: SMALLEST.machines })
+  assert.equal(readGeneratedId('example-5x5'), null)
+})
+
+test('the statistics are the ones of the service', () => {
+  // What the service answered for entregas-5x5 with the three solvers.
+  const { weighted, tardiness, late, worst, use, busy } = measure(problems[0], solutionOf(EXAMPLES[0], problems[0]))
+  assert.deepEqual([weighted, tardiness, late, worst], [21, 8, 2, 7])
+  assert.equal(use.length, 5)
+  assert.ok(Math.abs(use.reduce((sum, u) => sum + u, 0) / 5 - busy) < 1e-9)
+  assert.equal(measure(problems[1], solutionOf(EXAMPLES[1], problems[1])).weighted, undefined)
 })
 
 test('the files with comments are read too', () => {

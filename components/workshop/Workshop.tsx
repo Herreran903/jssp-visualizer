@@ -5,6 +5,7 @@ import type { Frame } from '../../lib/workshop/camera'
 import type { Clock } from '../../lib/workshop/clock'
 import { orderOf } from '../../lib/workshop/schedule'
 import { OrderStrip } from './OrderStrip'
+import { Statistics } from './Statistics'
 import { Timeline } from './Timeline'
 import { TitleBlock } from './TitleBlock'
 import { useWorkshop, type WorkshopState } from './useWorkshop'
@@ -17,13 +18,17 @@ const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL
 /** Seconds without an answer that mean that the free service was asleep. */
 const ASLEEP = 4
 
+/** On a small screen only one of the two is shown. */
+type Panel = 'settings' | 'stats'
+
 export function Workshop({ firstDzn }: { firstDzn: string }) {
   const calm = useCalm()
   const workshop = useWorkshop(firstDzn, calm)
   const { clock, sheet, solution } = workshop
   const [entered, setEntered] = useState(false)
   const [raised, setRaised] = useState(false)
-  const [settings, setSettings] = useState(false)
+  const [panel, setPanel] = useState<Panel>('settings')
+  const [open, setOpen] = useState(false)
   const file = useRef<HTMLDialogElement>(null)
   const { root, stage, free, tall } = useFree(entered)
   useTicker(clock)
@@ -35,6 +40,12 @@ export function Workshop({ firstDzn }: { firstDzn: string }) {
     if (BACKEND) fetch(BACKEND, { mode: 'no-cors' }).catch(() => {})
     setTimeout(workshop.start, 1500)
   }
+
+  const show = (next: Panel) => {
+    setPanel(next)
+    setOpen(true)
+  }
+  const resolve = () => workshop.run().then(() => setPanel('stats'))
 
   const jobs = sheet.problem.durations.length
   const machines = sheet.problem.durations[0].length
@@ -85,15 +96,22 @@ export function Workshop({ firstDzn }: { firstDzn: string }) {
             <Timeline problem={sheet.problem} solution={solution} extent={extent} clock={clock} />
             <Message workshop={workshop} />
             <div className={styles.bar}>
-              <button type="button" onClick={() => setSettings(true)}>Ajustes</button>
-              <button type="button" className={styles.solve} onClick={workshop.run} disabled={workshop.solving}>
+              <button type="button" onClick={() => show('settings')}>Ajustes</button>
+              <button type="button" onClick={() => show('stats')}>Estadísticas</button>
+              <button type="button" className={styles.solve} onClick={resolve} disabled={workshop.solving}>
                 {workshop.solving ? 'Resolviendo' : 'Resolver'}
               </button>
             </div>
           </section>
-          <aside className={styles.corner} data-open={settings || undefined} aria-label="Ajustes y resultados">
-            <button type="button" className={styles.close} onClick={() => setSettings(false)}>Cerrar</button>
-            <TitleBlock workshop={workshop} onFile={() => file.current?.showModal()} />
+          <aside className={styles.corner} data-open={open || undefined} data-panel={panel} aria-label="Ajustes y estadísticas">
+            <div className={styles.tabs}>
+              {([['settings', 'Ajustes'], ['stats', 'Estadísticas']] as const).map(([key, name]) => (
+                <button key={key} type="button" aria-pressed={panel === key} onClick={() => setPanel(key)}>{name}</button>
+              ))}
+              <button type="button" className={styles.close} onClick={() => setOpen(false)}>Cerrar</button>
+            </div>
+            <Statistics workshop={workshop} />
+            <TitleBlock workshop={workshop} onSolve={resolve} onFile={() => file.current?.showModal()} />
           </aside>
         </>
       )}
@@ -141,9 +159,13 @@ function Message({ workshop: { solving, error, costs, sheet } }: { workshop: Wor
     text = seconds < ASLEEP ? 'Buscando el mejor horario.' : `El servidor gratuito estaba dormido y puede tardar 30 segundos. Van ${seconds}.`
   else if (solver !== null && visitor !== null)
     text =
-      visitor <= solver
+      visitor < solver
+        ? `Le ganaste al solver, ${visitor} ${unit} contra ${solver}.`
+        : visitor === solver
         ? `Tu orden iguala al solver con ${visitor} ${unit}.`
         : `Tu orden suma ${visitor} ${unit}. El solver llegó a ${solver}.`
+  else if (solver !== null && !sheet.proven)
+    text = `El solver llegó a ${solver} ${unit} y se le acabó el tiempo. Arrastra los trabajos, porque puedes ganarle.`
   return <p className={styles.message} role="status" data-error={error ? true : undefined}>{text}</p>
 }
 
